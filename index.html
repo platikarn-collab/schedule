@@ -72,6 +72,7 @@ header .wrap{padding-block:12px 10px;display:flex;flex-direction:column;gap:10px
 .ev:focus-visible{outline:2px solid var(--gold)}
 .ev.dir{border-left-color:var(--c-dir)} .ev.dep{border-left-color:var(--c-dep)}
 .ev .t{font-family:var(--f-disp);font-weight:600;font-size:1.05rem;font-variant-numeric:tabular-nums;line-height:1.3}
+.ev .t .te{display:block;font-family:var(--f-body);font-size:.78rem;font-weight:500;color:var(--muted);white-space:nowrap}
 .ev .t.all{font-size:.78rem;font-family:var(--f-body);color:var(--muted)}
 .ev .body{min-width:0}
 .who{display:inline-block;font-size:.78rem;font-weight:600;padding:1px 8px;border-radius:99px;background:var(--c-oth-bg);color:var(--c-oth);margin-bottom:2px}
@@ -170,7 +171,7 @@ header .wrap{padding-block:12px 10px;display:flex;flex-direction:column;gap:10px
     </div>
     <div class="row2">
       <div class="f"><label for="f-time">เวลา</label><input id="f-time" inputmode="numeric" placeholder="เช่น 1330" maxlength="5"><span class="hint">เว้นว่าง = ทั้งวัน</span></div>
-      <div></div>
+      <div class="f"><label for="f-tend">ถึงเวลา</label><input id="f-tend" inputmode="numeric" placeholder="เช่น 1600" maxlength="5"><span class="hint">เว้นว่างได้ ถ้าไม่มีเวลาจบ</span></div>
     </div>
     <div class="f"><label for="f-who">ผู้บังคับบัญชา</label><input id="f-who" list="who-list" placeholder="เช่น ผอ.รพ.ค่ายฯ" required><datalist id="who-list"></datalist></div>
     <div class="f"><label for="f-what">ภารกิจ</label><textarea id="f-what" rows="2" placeholder="เช่น ร่วมพิธีปลูกป่า" required></textarea></div>
@@ -237,9 +238,10 @@ function byDate(){const m={};for(const e of events){if(!e.date)continue;const a=
   for(const k in m)m[k].sort((a,b)=>(a.time||'').localeCompare(b.time||''));return m}
 
 const once=(list,k,start)=>(list||[]).filter(e=>!e._n||e._day===1||k===start);
+const tlabel=e=>e.time?(e.endTime?e.time+'–'+e.endTime:e.time):'';
 function evHTML(e){const k=kind(e.who||'');
   const meta=[e._n?`<b class="rng">${esc(rangeText(e))} · วันที่ ${e._day}/${e._n}</b>`:'',e.place?'ณ '+esc(e.place):'',e.dress?'แต่งกาย: '+esc(e.dress):'',e.note?esc(e.note):''].filter(Boolean).join(' · ');
-  return `<button class="ev ${k}" data-id="${esc(e.id)}"><div class="t ${e.time?'':'all'}">${e.time?esc(e.time):'ทั้งวัน'}</div>
+  return `<button class="ev ${k}" data-id="${esc(e.id)}"><div class="t ${e.time?'':'all'}">${e.time?esc(e.time):'ทั้งวัน'}${e.time&&e.endTime?`<small class="te">ถึง ${esc(e.endTime)}</small>`:''}</div>
   <div class="body"><span class="who">${esc(e.who)}</span><div class="what">${esc(e.what)}</div>${meta?`<div class="meta">${meta}</div>`:''}</div></button>`}
 
 function render(){
@@ -261,7 +263,7 @@ function render(){
     for(let i=0;i<42;i++){const d=addDays(start,i);if(i>=35&&d.getMonth()!==mo)break;
       const k=iso(d),list=m[k]||[];
       h+=`<button class="cell${d.getMonth()!==mo?' out':''}${k===iso(today)?' today':''}${k===selected?' sel':''}" data-date="${k}" aria-label="${thShort(d)} ${list.length} ภารกิจ">
-      <span class="n">${d.getDate()}</span>${list.slice(0,2).map(e=>`<span class="chip ${kind(e.who||'')}">${esc(e.time)} ${esc(e.what)}</span>`).join('')}
+      <span class="n">${d.getDate()}</span>${list.slice(0,2).map(e=>`<span class="chip ${kind(e.who||'')}">${esc(tlabel(e))} ${esc(e.what)}</span>`).join('')}
       ${list.length>2?`<span class="more">+${list.length-2} รายการ</span>`:''}<span class="dots">${list.slice(0,4).map(e=>`<i class="dot ${kind(e.who||'')}"></i>`).join('')}</span></button>`}
     h+='</div>';
     const sd=parse(selected),sl=m[selected]||[];
@@ -294,7 +296,7 @@ function lineText(){
   else{const y=anchor.getFullYear(),mo=anchor.getMonth();start=iso(new Date(y,mo,1));head=`ตารางงาน รพ.ค่ายวีรวัฒน์โยธิน\nประจำเดือน ${MONF[mo]} ${y+543}`;for(let d=new Date(y,mo,1);d.getMonth()===mo;d=addDays(d,1))days.push(d)}
   const lines=[head];
   for(const d of days){const l=once(m[iso(d)],iso(d),start);if(!l.length)continue;lines.push('',`📌 ${DAY[d.getDay()]} ${thShort(d)}`);
-    for(const e of l)lines.push(`- ${e._n?'['+rangeText(e)+' รวม '+e._n+' วัน] ':''}${e.time?'เวลา '+e.time+' ':''}${e.who} ${e.what}${e.place?' ณ '+e.place:''}${e.dress?' (แต่งกาย: '+e.dress+')':''}${e.note?' / '+e.note:''}`)}
+    for(const e of l)lines.push(`- ${e._n?'['+rangeText(e)+' รวม '+e._n+' วัน] ':''}${e.time?'เวลา '+tlabel(e)+' ':''}${e.who} ${e.what}${e.place?' ณ '+e.place:''}${e.dress?' (แต่งกาย: '+e.dress+')':''}${e.note?' / '+e.note:''}`)}
   if(lines.length===1)lines.push('','ไม่มีภารกิจ');
   return lines.join('\n')}
 $('copyBtn').onclick=()=>{const txt=lineText();
@@ -349,7 +351,7 @@ function paint(ctx,plan,draw){const {W,X}=IMG,R=W-60,MW=R-X;let y=0;
       let ey=top+30;
       for(const e of list){const [fg,bg]=IMG.k[kind(e.who||'')];
         box(X-22,ey,8,e._h,fg);
-        ctx.font=`700 48px ${FD}`;const tt=e.time||'ทั้งวัน';T(tt,X,ey-4,`700 ${e.time?48:36}px ${FD}`,fg);
+        ctx.font=`700 48px ${FD}`;const tt=tlabel(e)||'ทั้งวัน';T(tt,X,ey-4,`700 ${e.time?48:36}px ${FD}`,fg);
         ctx.font=`700 ${e.time?48:36}px ${FD}`;const tw=ctx.measureText(tt).width;
         ctx.font=`600 32px ${FB}`;let who=e.who||'';const room=R-(X+tw+24)-28;while(who.length>3&&ctx.measureText(who).width>room)who=who.slice(0,-2);if(who!==(e.who||''))who+='…';
         const pw=ctx.measureText(who).width+28,px=X+tw+24;box(px,ey+2,pw,48,bg);T(who,px+14,ey+7,`600 32px ${FB}`,fg);
@@ -385,7 +387,7 @@ function saveBlob(blob,name){const a=document.createElement('a');const u=URL.cre
 $('pvSave').onclick=()=>{if(!pvBlob)return;saveBlob(pvBlob,pvName);$('pv').hidden=true;toast('บันทึกรูปแล้ว ดูในโฟลเดอร์ดาวน์โหลด')};
 
 function openForm(e){editingId=e?e.id:null;$('ftitle').textContent=e?'แก้ไขภารกิจ':'เพิ่มภารกิจ';
-  $('f-date').value=e?e.date:selected;$('f-end').value=e&&e.endDate&&e.endDate>e.date?e.endDate:'';$('f-time').value=e?e.time||'':'';$('f-who').value=e?e.who||'':'';
+  $('f-date').value=e?e.date:selected;$('f-end').value=e&&e.endDate&&e.endDate>e.date?e.endDate:'';$('f-time').value=e?e.time||'':'';$('f-tend').value=e?e.endTime||'':'';$('f-who').value=e?e.who||'':'';
   $('f-what').value=e?e.what||'':'';$('f-place').value=e?e.place||'':'';$('f-dress').value=e?e.dress||'':'';$('f-note').value=e?e.note||'':'';
   $('ferr').textContent='';$('delBtn').hidden=!e;$('delBtn').textContent='ลบ';$('delBtn').dataset.arm='';$('ov').hidden=false;setTimeout(()=>$('f-who').focus(),50)}
 function closeForm(){$('ov').hidden=true;editingId=null}
@@ -399,15 +401,17 @@ async function guard(p){try{await p;return true}catch(err){
   else $('ferr').textContent='บันทึกไม่สำเร็จ ลองอีกครั้ง';return false}}
 
 $('form').addEventListener('submit',async ev=>{ev.preventDefault();
-  const date=$('f-date').value,time=normTime($('f-time').value),who=$('f-who').value.trim(),what=$('f-what').value.trim();
+  const date=$('f-date').value,time=normTime($('f-time').value),endTime=normTime($('f-tend').value),who=$('f-who').value.trim(),what=$('f-what').value.trim();
   if(!date)return $('ferr').textContent='เลือกวันที่';
   let endDate=$('f-end').value;if(endDate&&endDate<date)return $('ferr').textContent='“ถึงวันที่” ต้องไม่ก่อนวันที่เริ่ม';
   if(endDate===date)endDate='';
   if(endDate&&(parse(endDate)-parse(date))/864e5>89)return $('ferr').textContent='ลงต่อเนื่องได้ไม่เกิน 90 วัน';
   if(time===null)return $('ferr').textContent='เวลาให้กรอก 4 หลัก เช่น 0830 หรือ 1330';
+  if(endTime===null)return $('ferr').textContent='ถึงเวลาให้กรอก 4 หลัก เช่น 1600';
+  if(endTime&&!time)return $('ferr').textContent='ใส่เวลาเริ่มด้วย';
   if(!who)return $('ferr').textContent='ใส่ชื่อผู้บังคับบัญชา';
   if(!what)return $('ferr').textContent='ใส่รายละเอียดภารกิจ';
-  const data={date,endDate,time,who,what,place:$('f-place').value.trim(),dress:$('f-dress').value.trim(),note:$('f-note').value.trim(),updatedAt:Date.now()};
+  const data={date,endDate,time,endTime,who,what,place:$('f-place').value.trim(),dress:$('f-dress').value.trim(),note:$('f-note').value.trim(),updatedAt:Date.now()};
   $('saveBtn').disabled=true;
   const ok=await guard(editingId?col.doc(editingId).set(data):col.doc().set(data));
   $('saveBtn').disabled=false;
