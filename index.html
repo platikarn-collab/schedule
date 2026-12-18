@@ -116,6 +116,10 @@ header .wrap{padding-block:12px 10px;display:flex;flex-direction:column;gap:10px
 .hint{font-size:.78rem;color:var(--muted)}
 .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px}
 .actions .sp{flex:1}
+.mrow{display:flex;gap:8px}.mrow input{flex:1;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 10px}
+.dchip{font:inherit;font-size:.88rem;font-weight:600;border:1px solid var(--line);background:var(--today);color:var(--ink);border-radius:99px;padding:4px 10px;cursor:pointer}
+.dchip b{color:var(--danger);margin-left:6px}
 .err{color:var(--danger);font-size:.85rem;min-height:1.2em}
 .pvsheet{max-width:620px}
 .pvsheet p{margin:-6px 0 10px}
@@ -166,8 +170,8 @@ header .wrap{padding-block:12px 10px;display:flex;flex-direction:column;gap:10px
   <form class="sheet" id="form" novalidate>
     <h3 id="ftitle">เพิ่มภารกิจ</h3>
     <div class="row2">
-      <div class="f"><label for="f-date">วันที่เริ่ม</label><input type="date" id="f-date" required></div>
-      <div class="f"><label for="f-end">ถึงวันที่</label><input type="date" id="f-end"><span class="hint">เว้นว่าง = วันเดียว</span></div>
+      <div class="f"><label for="f-date" id="dateLbl">วันที่เริ่ม</label><input type="date" id="f-date" required></div>
+      <div class="f" id="endWrap"><label for="f-end">ถึงวันที่</label><input type="date" id="f-end"><span class="hint">เว้นว่าง = วันเดียว</span></div>
     </div>
     <div class="row2">
       <div class="f"><label for="f-time">เวลา</label><input id="f-time" inputmode="numeric" placeholder="เช่น 1330" maxlength="5"><span class="hint">เว้นว่าง = ทั้งวัน</span></div>
@@ -181,8 +185,14 @@ header .wrap{padding-block:12px 10px;display:flex;flex-direction:column;gap:10px
       <div class="f"><label for="f-note">หมายเหตุ</label><input id="f-note" placeholder="ถ้ามี"></div>
     </div>
     <div class="err" id="ferr"></div>
+    <div class="multi" id="multi" hidden>
+      <div class="f"><label for="f-more">เพิ่มวันอื่นอีก (ถ้ามี)</label>
+        <div class="mrow"><input type="date" id="f-more"><button type="button" class="btn" id="moreBtn">+ เพิ่มวัน</button></div></div>
+      <div class="chips" id="chips"></div>
+    </div>
     <div class="actions">
       <button type="button" class="btn danger" id="delBtn" hidden>ลบ</button>
+      <button type="button" class="btn" id="dupBtn" hidden>คัดลอกไปวันอื่น</button>
       <span class="sp"></span>
       <button type="button" class="btn" id="cancelBtn">ยกเลิก</button>
       <button type="submit" class="btn primary" id="saveBtn">บันทึก</button>
@@ -386,11 +396,22 @@ $('pvShare').onclick=async()=>{if(!pvBlob)return;try{await navigator.share({file
 function saveBlob(blob,name){const a=document.createElement('a');const u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 $('pvSave').onclick=()=>{if(!pvBlob)return;saveBlob(pvBlob,pvName);$('pv').hidden=true;toast('บันทึกรูปแล้ว ดูในโฟลเดอร์ดาวน์โหลด')};
 
-function openForm(e){editingId=e?e.id:null;$('ftitle').textContent=e?'แก้ไขภารกิจ':'เพิ่มภารกิจ';
+let copyMode=false,copySpan=0,moreDates=[];
+function renderChips(){$('chips').innerHTML=moreDates.map(d=>`<button type="button" class="dchip" data-d="${d}">${DAY[parse(d).getDay()]} ${thShort(parse(d))}<b>×</b></button>`).join('')}
+function setCopyMode(on){copyMode=on;$('multi').hidden=!on;$('endWrap').hidden=on;$('dateLbl').textContent=on?'คัดลอกไปวันที่':'วันที่เริ่ม';moreDates=[];renderChips();$('f-more').value=''}
+function openForm(e){editingId=e?e.id:null;$('ftitle').textContent=e?'แก้ไขภารกิจ':'เพิ่มภารกิจ';setCopyMode(false);$('dupBtn').hidden=!e;
   $('f-date').value=e?e.date:selected;$('f-end').value=e&&e.endDate&&e.endDate>e.date?e.endDate:'';$('f-time').value=e?e.time||'':'';$('f-tend').value=e?e.endTime||'':'';$('f-who').value=e?e.who||'':'';
   $('f-what').value=e?e.what||'':'';$('f-place').value=e?e.place||'':'';$('f-dress').value=e?e.dress||'':'';$('f-note').value=e?e.note||'':'';
   $('ferr').textContent='';$('delBtn').hidden=!e;$('delBtn').textContent='ลบ';$('delBtn').dataset.arm='';$('ov').hidden=false;setTimeout(()=>$('f-who').focus(),50)}
-function closeForm(){$('ov').hidden=true;editingId=null}
+function closeForm(){$('ov').hidden=true;editingId=null;setCopyMode(false)}
+$('dupBtn').onclick=()=>{const src=events.find(x=>x.id===editingId);
+  copySpan=src&&src.endDate&&src.endDate>src.date?Math.round((parse(src.endDate)-parse(src.date))/864e5):0;
+  editingId=null;setCopyMode(true);$('ftitle').textContent='คัดลอกภารกิจไปวันอื่น';$('delBtn').hidden=true;$('dupBtn').hidden=true;
+  $('f-date').value='';$('f-end').value='';$('ferr').textContent='เลือกวันที่จะวางภารกิจนี้ เพิ่มได้หลายวัน';
+  setTimeout(()=>{try{$('f-date').showPicker()}catch(_){$('f-date').focus()}},50)};
+$('moreBtn').onclick=()=>{const v=$('f-more').value;if(!v)return $('ferr').textContent='เลือกวันในช่อง “เพิ่มวันอื่นอีก” ก่อน';
+  if(!moreDates.includes(v)&&v!==$('f-date').value){moreDates.push(v);moreDates.sort();renderChips()}$('f-more').value='';$('ferr').textContent=''};
+$('chips').addEventListener('click',ev=>{const c=ev.target.closest('.dchip');if(!c)return;moreDates=moreDates.filter(d=>d!==c.dataset.d);renderChips()});
 $('addBtn').onclick=()=>openForm(null);
 $('cancelBtn').onclick=closeForm;
 $('ov').addEventListener('click',e=>{if(e.target===$('ov'))closeForm()});
@@ -401,9 +422,11 @@ async function guard(p){try{await p;return true}catch(err){
   else $('ferr').textContent='บันทึกไม่สำเร็จ ลองอีกครั้ง';return false}}
 
 $('form').addEventListener('submit',async ev=>{ev.preventDefault();
+  if(copyMode&&!$('f-date').value&&moreDates.length){$('f-date').value=moreDates.shift();renderChips()}
+  if(copyMode&&$('f-more').value&&!moreDates.includes($('f-more').value)){moreDates.push($('f-more').value);$('f-more').value=''}
   const date=$('f-date').value,time=normTime($('f-time').value),endTime=normTime($('f-tend').value),who=$('f-who').value.trim(),what=$('f-what').value.trim();
   if(!date)return $('ferr').textContent='เลือกวันที่';
-  let endDate=$('f-end').value;if(endDate&&endDate<date)return $('ferr').textContent='“ถึงวันที่” ต้องไม่ก่อนวันที่เริ่ม';
+  let endDate=copyMode?(copySpan?iso(addDays(parse(date),copySpan)):''):$('f-end').value;if(endDate&&endDate<date)return $('ferr').textContent='“ถึงวันที่” ต้องไม่ก่อนวันที่เริ่ม';
   if(endDate===date)endDate='';
   if(endDate&&(parse(endDate)-parse(date))/864e5>89)return $('ferr').textContent='ลงต่อเนื่องได้ไม่เกิน 90 วัน';
   if(time===null)return $('ferr').textContent='เวลาให้กรอก 4 หลัก เช่น 0830 หรือ 1330';
@@ -413,7 +436,13 @@ $('form').addEventListener('submit',async ev=>{ev.preventDefault();
   if(!what)return $('ferr').textContent='ใส่รายละเอียดภารกิจ';
   const data={date,endDate,time,endTime,who,what,place:$('f-place').value.trim(),dress:$('f-dress').value.trim(),note:$('f-note').value.trim(),updatedAt:Date.now()};
   $('saveBtn').disabled=true;
-  const ok=await guard(editingId?col.doc(editingId).set(data):col.doc().set(data));
+  let ok;
+  if(copyMode){const dates=[...new Set([date,...moreDates])].sort();ok=true;
+    for(const d of dates){const ed=copySpan?iso(addDays(parse(d),copySpan)):'';if(!await guard(col.doc().set({...data,date:d,endDate:ed}))){ok=false;break}}
+    $('saveBtn').disabled=false;
+    if(ok){closeForm();selected=dates[0];anchor=parse(dates[0]);render();toast(`คัดลอกแล้ว ${dates.length} วัน`)}
+    return}
+  ok=await guard(editingId?col.doc(editingId).set(data):col.doc().set(data));
   $('saveBtn').disabled=false;
   if(ok){closeForm();selected=date;anchor=parse(date);render();toast('บันทึกแล้ว')}});
 $('delBtn').onclick=async()=>{const b=$('delBtn');
